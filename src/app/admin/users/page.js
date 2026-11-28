@@ -1,7 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
-import { useAdmin } from '@/components/AdminProvider';
 import { Plus, Edit, Trash2, ArrowLeft, Shield, Mail, Key } from 'lucide-react';
 import { createAdminUser, updateAdminUser, deleteAdminUser } from './actions';
 
@@ -10,7 +9,7 @@ export default function AdminUsersPage() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [hasAccess, setHasAccess] = useState(true); // Added access state
+  const [hasAccess, setHasAccess] = useState(true);
 
   const [formData, setFormData] = useState({
     email: '',
@@ -19,25 +18,31 @@ export default function AdminUsersPage() {
   });
 
   useEffect(() => {
-    // Wrap the async logic in a function inside useEffect
     async function checkAccessAndFetch() {
       setLoading(true);
-      
-      // 1. Check access role
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session) {
-        const { data: roleData } = await supabase.from('admin_roles').select('role').eq('email', session.user.email).single();
-        if (roleData && !['super_admin'].includes(roleData.role)) {
-          setHasAccess(false);
-          setLoading(false);
-          return; // Stop execution if they lack access
-        }
-      }
+      try {
+        // 1. Check access role
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session) {
+          const { data: roleData } = await supabase
+            .from('admin_roles')
+            .select('role')
+            .eq('email', session.user.email)
+            .single();
 
-      // 2. Fetch users if they have access and are on the 'list' view
-      if (view === 'list') {
-        await fetchUsers();
-      } else {
+          if (roleData && !['super_admin'].includes(roleData.role)) {
+            setHasAccess(false);
+            return;
+          }
+        }
+
+        // 2. Fetch users if they have access and are on the 'list' view
+        if (view === 'list') {
+          await fetchUsers();
+        }
+      } catch (err) {
+        console.error('Failed to load admin users:', err);
+      } finally {
         setLoading(false);
       }
     }
@@ -46,7 +51,14 @@ export default function AdminUsersPage() {
   }, [view]);
 
   async function fetchUsers() {
-    const { data } = await supabase.from('admin_roles').select('*').order('role', { ascending: true });
+    const { data, error } = await supabase
+      .from('admin_roles')
+      .select('*')
+      .order('role', { ascending: true });
+
+    if (error) {
+      console.error('Error fetching admin_roles:', error.message);
+    }
     setUsers(data || []);
   }
 
@@ -64,7 +76,7 @@ export default function AdminUsersPage() {
     if (window.confirm(`Are you sure you want to permanently delete the admin account for ${email}?`)) {
       const res = await deleteAdminUser(email);
       if (res.success) {
-        fetchUsers();
+        await fetchUsers();
       } else {
         alert(`Error deleting user: ${res.error}`);
       }
@@ -97,7 +109,7 @@ export default function AdminUsersPage() {
         alert(`Error updating user: ${res.error}`);
       }
     }
-    
+
     setIsSubmitting(false);
   };
 
@@ -124,44 +136,43 @@ export default function AdminUsersPage() {
             {view === 'create' ? 'Add New Admin' : 'Edit Admin Account'}
           </h2>
         </div>
-        
+
         <div className="admin-card">
           <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-            
             <div>
               <label className="admin-label"><Mail size={14} style={{ display: 'inline', marginBottom: '-2px', marginRight: '4px' }}/> Email Address</label>
-              <input 
-                type="email" 
-                className="admin-input" 
-                required 
-                disabled={view === 'edit'} // Cannot change email once created
-                value={formData.email} 
-                onChange={e => setFormData({...formData, email: e.target.value})} 
-                placeholder="admin@sdcnitc.com" 
+              <input
+                type="email"
+                className="admin-input"
+                required
+                disabled={view === 'edit'}
+                value={formData.email}
+                onChange={e => setFormData({ ...formData, email: e.target.value })}
+                placeholder="admin@sdcnitc.com"
               />
               {view === 'edit' && <p style={{ fontSize: '0.75rem', color: '#94A3B8', marginTop: '0.5rem' }}>Email cannot be changed. Create a new user if needed.</p>}
             </div>
 
             <div>
               <label className="admin-label"><Key size={14} style={{ display: 'inline', marginBottom: '-2px', marginRight: '4px' }}/> {view === 'edit' ? 'New Password (Leave blank to keep current)' : 'Password'}</label>
-              <input 
-                type="password" 
-                className="admin-input" 
+              <input
+                type="password"
+                className="admin-input"
                 required={view === 'create'}
                 minLength={6}
-                value={formData.password} 
-                onChange={e => setFormData({...formData, password: e.target.value})} 
-                placeholder={view === 'edit' ? '••••••••' : 'Enter a secure password'} 
+                value={formData.password}
+                onChange={e => setFormData({ ...formData, password: e.target.value })}
+                placeholder={view === 'edit' ? '••••••••' : 'Enter a secure password'}
               />
             </div>
 
             <div>
               <label className="admin-label"><Shield size={14} style={{ display: 'inline', marginBottom: '-2px', marginRight: '4px' }}/> Access Role</label>
-              <select 
-                className="admin-input" 
-                required 
-                value={formData.role} 
-                onChange={e => setFormData({...formData, role: e.target.value})}
+              <select
+                className="admin-input"
+                required
+                value={formData.role}
+                onChange={e => setFormData({ ...formData, role: e.target.value })}
               >
                 <option value="super_admin">Super Admin (Full Access)</option>
                 <option value="admin">Admin (CMS & Users)</option>
@@ -211,12 +222,12 @@ export default function AdminUsersPage() {
                     {user.email}
                   </td>
                   <td style={{ padding: '1rem 1.5rem' }}>
-                    <span style={{ 
-                      background: user.role === 'super_admin' ? '#FEF2F2' : '#EFF6FF', 
-                      color: user.role === 'super_admin' ? '#EF4444' : '#3B82F6', 
-                      padding: '0.3rem 0.75rem', 
-                      borderRadius: '50px', 
-                      fontSize: '0.75rem', 
+                    <span style={{
+                      background: user.role === 'super_admin' ? '#FEF2F2' : '#EFF6FF',
+                      color: user.role === 'super_admin' ? '#EF4444' : '#3B82F6',
+                      padding: '0.3rem 0.75rem',
+                      borderRadius: '50px',
+                      fontSize: '0.75rem',
                       fontWeight: 800,
                       textTransform: 'uppercase'
                     }}>
