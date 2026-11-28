@@ -36,13 +36,21 @@ export default function AdminGallery() {
     setStatus(null);
 
     try {
-      const fileExt = file.name.split('.').pop();
-      const filePath = `gallery/${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
-      const { error: uploadError } = await supabase.storage.from('sdc-uploads').upload(filePath, file);
-      if (uploadError) throw uploadError;
+      const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+      const uploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
 
-      const { data: publicUrlData } = supabase.storage.from('sdc-uploads').getPublicUrl(filePath);
-      const { error: dbError } = await supabase.from('gallery').insert([{ title, category, tag, image_url: publicUrlData.publicUrl }]);
+      const uploadData = new FormData();
+      uploadData.append('file', file);
+      uploadData.append('upload_preset', uploadPreset);
+
+      const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+        method: 'POST',
+        body: uploadData,
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error?.message || 'Cloudinary upload failed');
+
+      const { error: dbError } = await supabase.from('gallery').insert([{ title, category, tag, image_url: data.secure_url }]);
       if (dbError) throw dbError;
 
       setStatus({ type: 'success', message: 'Image uploaded successfully!' });

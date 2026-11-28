@@ -70,26 +70,30 @@ export default function AlumniAdmin() {
     if (!file) return;
 
     setIsUploading(true);
-    const fileExt = file.name.split('.').pop();
-    const fileName = `alumni-${Date.now()}.${fileExt}`;
-    const filePath = `alumni/${fileName}`;
+    try {
+      const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+      const uploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
 
-    const { error: uploadError } = await supabase.storage
-      .from('sdc-uploads')
-      .upload(filePath, file);
+      const uploadData = new FormData();
+      uploadData.append('file', file);
+      uploadData.append('upload_preset', uploadPreset);
 
-    if (uploadError) {
-      alert(`Upload failed: ${uploadError.message}`);
+      const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+        method: 'POST',
+        body: uploadData,
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error?.message || 'Cloudinary upload failed');
+      }
+
+      setFormData({ ...formData, photo_url: data.secure_url });
+    } catch (error) {
+      alert(`Upload failed: ${error.message}`);
+    } finally {
       setIsUploading(false);
-      return;
     }
-
-    const { data: { publicUrl } } = supabase.storage
-      .from('sdc-uploads')
-      .getPublicUrl(filePath);
-
-    setFormData({ ...formData, photo_url: publicUrl });
-    setIsUploading(false);
   };
 
   const handleSave = async (e) => {
