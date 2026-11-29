@@ -2,11 +2,13 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAdmin } from '@/components/AdminProvider';
+import { useUploadThing } from '@/lib/uploadthing';
 import { Upload, Trash2, BookOpen, FileText, AlertCircle, CheckCircle2, FolderPlus, Lock } from 'lucide-react';
 
 export default function AdminQuestionBank() {
   const { checkAccess } = useAdmin();
   const hasAccess = checkAccess('question-bank');
+  const { startUpload } = useUploadThing('questionBankPdf');
 
   const [courses, setCourses] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -26,7 +28,7 @@ export default function AdminQuestionBank() {
 
   const departments = ["Computer Science", "Electrical", "Electronics", "Mechanical", "Civil", "Chemical", "Architecture", "Mathematics", "Management"];
   const semesters = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "Elective"];
-  const materialTypes = ["Midsem", "Endsem", "Notes", "Syllabus"];
+  const materialTypes = ["Midsem", "Endsem", "Notes", "Syllabus", "Tutorial", "Quiz"];
 
   const fetchData = async () => {
     setIsLoading(true);
@@ -61,13 +63,11 @@ export default function AdminQuestionBank() {
     setIsUploading(true); setStatus(null);
 
     try {
-      const fileExt = file.name.split('.').pop();
-      const filePath = `materials/${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
-      const { error: uploadError } = await supabase.storage.from('sdc-uploads').upload(filePath, file);
-      if (uploadError) throw uploadError;
+      const uploadRes = await startUpload([file]);
+      if (!uploadRes || !uploadRes[0]) throw new Error('PDF upload to UploadThing failed.');
 
-      const { data: publicUrlData } = supabase.storage.from('sdc-uploads').getPublicUrl(filePath);
-      const { error: dbError } = await supabase.from('materials').insert([{ course_id: selectedCourseId, type: materialType, year, title: materialTitle, file_url: publicUrlData.publicUrl }]);
+      const fileUrl = uploadRes[0].ufsUrl || uploadRes[0].url;
+      const { error: dbError } = await supabase.from('materials').insert([{ course_id: selectedCourseId, type: materialType, year, title: materialTitle, file_url: fileUrl }]);
       if (dbError) throw dbError;
 
       setStatus({ type: 'success', message: 'Material uploaded!' });
@@ -86,8 +86,20 @@ export default function AdminQuestionBank() {
     if (!hasAccess) return;
     if (!confirm('Delete this material permanently?')) return;
     await supabase.from('materials').delete().eq('id', id);
-    const filePath = fileUrl.split('sdc-uploads/')[1];
-    if (filePath) await supabase.storage.from('sdc-uploads').remove([filePath]);
+
+    if (fileUrl.includes('/f/')) {
+      const fileKey = fileUrl.split('/f/')[1];
+      if (fileKey) {
+        await fetch('/api/uploadthing/delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fileKey }),
+        });
+      }
+    } else {
+      const filePath = fileUrl.split('sdc-uploads/')[1];
+      if (filePath) await supabase.storage.from('sdc-uploads').remove([filePath]);
+    }
     fetchData();
   };
 
