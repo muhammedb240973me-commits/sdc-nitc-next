@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAdmin } from '@/components/AdminProvider';
 import { useUploadThing } from '@/lib/uploadthing';
-import { Upload, Trash2, BookOpen, FileText, AlertCircle, CheckCircle2, FolderPlus, Lock } from 'lucide-react';
+import { Upload, Trash2, BookOpen, FileText, AlertCircle, CheckCircle2, FolderPlus, Lock, Search, X } from 'lucide-react';
 
 export default function AdminQuestionBank() {
   const { checkAccess } = useAdmin();
@@ -21,12 +21,16 @@ export default function AdminQuestionBank() {
   const [semester, setSemester] = useState('S1');
 
   const [selectedCourseId, setSelectedCourseId] = useState('');
+  const [uploadDeptFilter, setUploadDeptFilter] = useState('All');
+  const [courseSearchQuery, setCourseSearchQuery] = useState('');
+  const [isCourseDropdownOpen, setIsCourseDropdownOpen] = useState(false);
+
   const [materialType, setMaterialType] = useState('Endsem');
   const [year, setYear] = useState(new Date().getFullYear().toString());
   const [materialTitle, setMaterialTitle] = useState('');
   const [file, setFile] = useState(null);
 
-  const departments = ["Computer Science", "Electrical", "Electronics", "Mechanical", "Civil", "Chemical", "Architecture", "Mathematics", "Management"];
+  const departments = ["Computer Science Engineering", "Electrical and Electronics Engineering", "Electronics and Communications Engineering", "Mechanical Engineering", "Civil Engineering", "Chemical Engineering", "Architecture and Planning", "Material Science Engineering", "Energy Engineering", "Biotechnology", "Chemistry", "Physics", "Mathematics", "Management", "Humanities"];
   const semesters = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "Elective"];
   const materialTypes = ["Midsem", "Endsem", "Notes", "Syllabus", "Tutorial", "Quiz"];
 
@@ -38,6 +42,38 @@ export default function AdminQuestionBank() {
   };
 
   useEffect(() => { fetchData(); }, []);
+
+  const filteredUploadCourses = courses.filter((c) => {
+    const matchesDept = uploadDeptFilter === 'All' || c.department === uploadDeptFilter;
+    const query = courseSearchQuery.trim().toLowerCase();
+    const matchesQuery =
+      !query ||
+      c.code.toLowerCase().includes(query) ||
+      c.name.toLowerCase().includes(query);
+    return matchesDept && matchesQuery;
+  });
+
+  const selectedCourseObj = courses.find((c) => String(c.id) === String(selectedCourseId));
+
+  const handleDeptFilterChange = (newDept) => {
+    setUploadDeptFilter(newDept);
+    if (newDept !== 'All' && selectedCourseObj && selectedCourseObj.department !== newDept) {
+      setSelectedCourseId('');
+      setCourseSearchQuery('');
+    }
+  };
+
+  const handleSelectCourse = (course) => {
+    setSelectedCourseId(course.id);
+    setCourseSearchQuery(`${course.code} - ${course.name}`);
+    setIsCourseDropdownOpen(false);
+  };
+
+  const handleClearSelectedCourse = () => {
+    setSelectedCourseId('');
+    setCourseSearchQuery('');
+    setIsCourseDropdownOpen(true);
+  };
 
   const handleAddCourse = async (e) => {
     e.preventDefault();
@@ -59,7 +95,12 @@ export default function AdminQuestionBank() {
 
   const handleUploadMaterial = async (e) => {
     e.preventDefault();
-    if (!hasAccess || !file || !selectedCourseId) return;
+    if (!hasAccess || !file) return;
+    if (!selectedCourseId) {
+      setStatus({ type: 'error', message: 'Please search and select a target course from the list.' });
+      return;
+    }
+
     setIsUploading(true); setStatus(null);
 
     try {
@@ -107,6 +148,10 @@ export default function AdminQuestionBank() {
     if (!hasAccess) return;
     if (!confirm('WARNING: Deleting this course will also delete ALL materials attached to it. Proceed?')) return;
     await supabase.from('courses').delete().eq('id', id);
+    if (String(selectedCourseId) === String(id)) {
+      setSelectedCourseId('');
+      setCourseSearchQuery('');
+    }
     fetchData();
   };
 
@@ -152,13 +197,173 @@ export default function AdminQuestionBank() {
         <div className="admin-stat-card">
           <h2 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--primary)', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}><Upload size={18} style={{ color: 'var(--secondary)' }} /> 2. Upload Material</h2>
           <form onSubmit={handleUploadMaterial} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            
+            {/* Department Filter */}
             <div className="form-group">
-              <label className="form-label">Select Target Course *</label>
-              <select value={selectedCourseId} onChange={e => setSelectedCourseId(e.target.value)} className="form-select" required disabled={!hasAccess}>
-                <option value="">-- Choose a course --</option>
-                {courses.map(c => <option key={c.id} value={c.id}>{c.code} - {c.name}</option>)}
+              <label className="form-label">Filter by Department</label>
+              <select
+                value={uploadDeptFilter}
+                onChange={(e) => handleDeptFilterChange(e.target.value)}
+                className="form-select"
+                disabled={!hasAccess}
+              >
+                <option value="All">All Departments ({courses.length})</option>
+                {departments.map((d) => (
+                  <option key={d} value={d}>{d}</option>
+                ))}
               </select>
             </div>
+
+            {/* Searchable Target Course Selector */}
+            <div className="form-group" style={{ position: 'relative' }}>
+              <label className="form-label">Search Target Course *</label>
+              <div style={{ position: 'relative' }}>
+                <Search
+                  size={16}
+                  style={{
+                    position: 'absolute',
+                    left: '0.85rem',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: 'var(--text-muted)',
+                    pointerEvents: 'none',
+                  }}
+                />
+                <input
+                  type="text"
+                  value={courseSearchQuery}
+                  onFocus={() => setIsCourseDropdownOpen(true)}
+                  onBlur={() => setTimeout(() => setIsCourseDropdownOpen(false), 150)}
+                  onChange={(e) => {
+                    setCourseSearchQuery(e.target.value);
+                    setSelectedCourseId('');
+                    setIsCourseDropdownOpen(true);
+                  }}
+                  placeholder={
+                    uploadDeptFilter === 'All'
+                      ? 'Search by course code or name...'
+                      : `Search in ${uploadDeptFilter}...`
+                  }
+                  className="form-input"
+                  style={{ paddingLeft: '2.4rem', paddingRight: courseSearchQuery ? '2.2rem' : '0.85rem' }}
+                  disabled={!hasAccess}
+                />
+                {courseSearchQuery && hasAccess && (
+                  <button
+                    type="button"
+                    onClick={handleClearSelectedCourse}
+                    title="Clear course selection"
+                    style={{
+                      position: 'absolute',
+                      right: '0.65rem',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      background: 'transparent',
+                      border: 'none',
+                      color: 'var(--text-muted)',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      padding: '2px',
+                    }}
+                  >
+                    <X size={15} />
+                  </button>
+                )}
+              </div>
+
+              {/* Verified Selected Course Pill */}
+              {selectedCourseObj && (
+                <div
+                  style={{
+                    marginTop: '0.5rem',
+                    padding: '0.45rem 0.75rem',
+                    backgroundColor: '#ECFDF5',
+                    border: '1px solid #A7F3D0',
+                    borderRadius: 'var(--radius-sm)',
+                    color: '#047857',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.5rem',
+                  }}
+                >
+                  <span>
+                    ✓ Selected: {selectedCourseObj.code} — {selectedCourseObj.name} ({selectedCourseObj.department} • {selectedCourseObj.semester})
+                  </span>
+                </div>
+              )}
+
+              {/* Search Dropdown Results */}
+              {isCourseDropdownOpen && hasAccess && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: 'calc(100% + 4px)',
+                    left: 0,
+                    right: 0,
+                    maxHeight: '220px',
+                    overflowY: 'auto',
+                    backgroundColor: '#FFFFFF',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: 'var(--radius-md)',
+                    boxShadow: '0 10px 25px rgba(0, 0, 0, 0.12)',
+                    zIndex: 30,
+                  }}
+                >
+                  {filteredUploadCourses.length > 0 ? (
+                    filteredUploadCourses.map((c) => {
+                      const isSelected = String(c.id) === String(selectedCourseId);
+                      return (
+                        <div
+                          key={c.id}
+                          onMouseDown={() => handleSelectCourse(c)}
+                          style={{
+                            padding: '0.65rem 0.9rem',
+                            cursor: 'pointer',
+                            borderBottom: '1px solid var(--border-color)',
+                            backgroundColor: isSelected ? '#EFF6FF' : '#FFFFFF',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: '0.5rem',
+                          }}
+                        >
+                          <div>
+                            <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--primary)' }}>
+                              {c.code} - {c.name}
+                            </div>
+                            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                              {c.department}
+                            </div>
+                          </div>
+                          <span
+                            style={{
+                              fontSize: '0.68rem',
+                              fontWeight: 700,
+                              backgroundColor: '#E2E8F0',
+                              color: '#334155',
+                              padding: '2px 7px',
+                              borderRadius: 'var(--radius-full)',
+                              flexShrink: 0,
+                            }}
+                          >
+                            {c.semester}
+                          </span>
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <div style={{ padding: '0.9rem', fontSize: '0.82rem', color: 'var(--text-muted)', textAlign: 'center' }}>
+                      No courses found{uploadDeptFilter !== 'All' ? ` in ${uploadDeptFilter}` : ''}.
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
               <div className="form-group"><label className="form-label">Type *</label><select value={materialType} onChange={e => setMaterialType(e.target.value)} className="form-select" disabled={!hasAccess}>{materialTypes.map(t => <option key={t} value={t}>{t}</option>)}</select></div>
               <div className="form-group"><label className="form-label">Year *</label><input type="text" value={year} onChange={e => setYear(e.target.value)} className="form-input" required disabled={!hasAccess} /></div>
