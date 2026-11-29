@@ -32,7 +32,7 @@ export default function AdminQuestionBank() {
 
   const departments = ["Computer Science Engineering", "Electrical and Electronics Engineering", "Electronics and Communications Engineering", "Mechanical Engineering", "Civil Engineering", "Chemical Engineering", "Architecture and Planning", "Material Science Engineering", "Energy Engineering", "Biotechnology", "Chemistry", "Physics", "Mathematics", "Management", "Humanities"];
   const semesters = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "Elective"];
-  const materialTypes = ["Midsem", "Endsem", "Notes", "Syllabus", "Tutorial", "Quiz"];
+  const materialTypes = ["Midsem", "Endsem", "Notes", "Syllabus", "Tutorial", "Quiz", "Assignment"];
 
   const fetchData = async () => {
     setIsLoading(true);
