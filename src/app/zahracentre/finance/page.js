@@ -44,7 +44,7 @@ import {
 const CATEGORY_COLORS = ['#556B45', '#B0894F', '#432818', '#0D9488', '#D97706', '#6B7280', '#9F1239'];
 
 export default function ZahraFinanceDashboard() {
-  const { donations, expenses, loadingData, refreshAll } = useZahraFinance();
+  const { donations, expenses, loadingData, refreshAll, isAdmin } = useZahraFinance();
   const [copied, setCopied] = useState(false);
 
   const stats = useMemo(() => {
@@ -184,17 +184,21 @@ export default function ZahraFinanceDashboard() {
 
       {/* Quick Action Bar */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-        <Link href="/zahracentre/finance/donations" className="zf-btn zf-btn-olive">
-          <Plus size={15} /> Add Donation
-        </Link>
-        <Link href="/zahracentre/finance/expenses" className="zf-btn zf-btn-primary">
-          <Plus size={15} /> Add Expense
-        </Link>
+        {isAdmin && (
+          <>
+            <Link href="/zahracentre/finance/donations" className="zf-btn zf-btn-olive">
+              <Plus size={15} /> Add Donation
+            </Link>
+            <Link href="/zahracentre/finance/expenses" className="zf-btn zf-btn-primary">
+              <Plus size={15} /> Add Expense
+            </Link>
+          </>
+        )}
         <Link href="/zahracentre/finance/receipts" className="zf-btn zf-btn-outline">
-          <FileCheck2 size={15} /> Issue E-Receipts
+          <FileCheck2 size={15} /> {isAdmin ? 'Issue E-Receipts' : 'View & Send E-Receipts'}
         </Link>
         <Link href="/zahracentre/finance/receipt-format" className="zf-btn zf-btn-outline">
-          Receipt Format
+          {isAdmin ? 'Receipt Format' : 'View Receipt Format'}
         </Link>
       </div>
 
@@ -400,7 +404,9 @@ export default function ZahraFinanceDashboard() {
               </div>
             ) : (
               <div style={{ height: '180px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--zf-muted)', fontSize: '0.88rem', border: '1px dashed var(--zf-border)', borderRadius: '10px' }}>
-                Add donations or expenses to see the monthly trend.
+                {isAdmin
+                  ? 'Add donations or expenses to see the monthly trend.'
+                  : 'No donations or expenses recorded yet.'}
               </div>
             )}
           </div>

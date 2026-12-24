@@ -12,31 +12,59 @@ export async function GET() {
   if (!session) {
     return NextResponse.json({ authenticated: false }, { status: 401 });
   }
-  return NextResponse.json({ authenticated: true, userId: session.userId });
+  return NextResponse.json({
+    authenticated: true,
+    userId: session.userId,
+    role: session.role,
+  });
 }
 
 export async function POST(request) {
   try {
     const { userId, password } = await request.json();
+    const submittedUser = (userId || '').trim();
+    const submittedPass = password || '';
 
-    const expectedUser = process.env.ZAHRA_USER_ID;
-    const expectedPass = process.env.ZAHRA_PASSWORD;
-    if (!expectedUser || !expectedPass || !process.env.ZAHRA_SESSION_SECRET) {
+    const adminUser = process.env.ZAHRA_USER_ID?.trim();
+    const adminPass = process.env.ZAHRA_PASSWORD;
+    const viewerUser = process.env.ZAHRA_VIEWER_ID?.trim();
+    const viewerPass = process.env.ZAHRA_VIEWER_PASSWORD;
+
+    if (!adminUser || !adminPass || !process.env.ZAHRA_SESSION_SECRET) {
       return NextResponse.json(
         { error: 'Server login credentials are not configured.' },
         { status: 500 }
       );
     }
 
-    const isValidUser = safeEqual((userId || '').trim(), expectedUser.trim());
-    const isValidPass = safeEqual(password || '', expectedPass);
+    let matchedRole = null;
+    let matchedUser = null;
 
-    if (!isValidUser || !isValidPass) {
+    if (submittedUser && submittedPass) {
+      if (safeEqual(submittedUser, adminUser) && safeEqual(submittedPass, adminPass)) {
+        matchedRole = 'admin';
+        matchedUser = adminUser;
+      } else if (
+        viewerUser &&
+        viewerPass &&
+        safeEqual(submittedUser, viewerUser) &&
+        safeEqual(submittedPass, viewerPass)
+      ) {
+        matchedRole = 'viewer';
+        matchedUser = viewerUser;
+      }
+    }
+
+    if (!matchedRole) {
       return NextResponse.json({ error: 'Invalid User ID or Password.' }, { status: 401 });
     }
 
-    const token = createZahraSessionToken(expectedUser.trim());
-    const response = NextResponse.json({ success: true, userId: expectedUser.trim() });
+    const token = createZahraSessionToken(matchedUser, matchedRole);
+    const response = NextResponse.json({
+      success: true,
+      userId: matchedUser,
+      role: matchedRole,
+    });
 
     response.cookies.set(ZAHRA_COOKIE_NAME, token, {
       httpOnly: true,

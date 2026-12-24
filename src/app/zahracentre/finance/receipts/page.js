@@ -36,7 +36,7 @@ function buildSafeFilename(donation) {
 }
 
 export default function ZahraReceiptsPage() {
-  const { donations, setDonations, receiptConfig, loadingData } = useZahraFinance();
+  const { donations, setDonations, receiptConfig, loadingData, isAdmin } = useZahraFinance();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filter, setFilter] = useState('All'); // All | Pending | Sent | HasMobile | NoMobile
@@ -136,7 +136,12 @@ export default function ZahraReceiptsPage() {
 
   const handleDownload = async (donation) => {
     if (!hasTemplate) {
-      showBanner('error', 'Please upload a template in Receipt Format first.');
+      showBanner(
+        'error',
+        isAdmin
+          ? 'Please upload a template in Receipt Format first.'
+          : 'No receipt template has been uploaded by an admin yet.'
+      );
       return;
     }
     setBusyId(`${donation.id}-dl`);
@@ -240,7 +245,7 @@ export default function ZahraReceiptsPage() {
         </div>
 
         <Link href="/zahracentre/finance/receipt-format" className="zf-btn zf-btn-outline">
-          <SlidersHorizontal size={15} /> Edit Receipt Format
+          <SlidersHorizontal size={15} /> {isAdmin ? 'Edit Receipt Format' : 'View Receipt Format'}
         </Link>
       </div>
 
@@ -261,11 +266,16 @@ export default function ZahraReceiptsPage() {
           }}
         >
           <div style={{ fontSize: '0.86rem', fontWeight: 600 }}>
-            <strong>Receipt template not set yet.</strong> Upload your blank E-Receipt design and align the fields first.
+            <strong>Receipt template not set yet.</strong>{' '}
+            {isAdmin
+              ? 'Upload your blank E-Receipt design and align the fields first.'
+              : 'Ask an admin to upload the blank E-Receipt design and align the fields first.'}
           </div>
-          <Link href="/zahracentre/finance/receipt-format" className="zf-btn zf-btn-primary" style={{ padding: '8px 13px', fontSize: '0.8rem' }}>
-            Set Up Receipt Format
-          </Link>
+          {isAdmin && (
+            <Link href="/zahracentre/finance/receipt-format" className="zf-btn zf-btn-primary" style={{ padding: '8px 13px', fontSize: '0.8rem' }}>
+              Set Up Receipt Format
+            </Link>
+          )}
         </div>
       )}
 

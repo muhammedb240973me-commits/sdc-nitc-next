@@ -12,6 +12,7 @@ import {
   AlignLeft,
   AlignCenter,
   AlignRight,
+  Lock,
 } from 'lucide-react';
 import { useZahraFinance } from '@/components/zahra-finance/ZahraFinanceShell';
 import {
@@ -34,7 +35,7 @@ const WEIGHT_OPTIONS = [
 ];
 
 export default function ZahraReceiptFormatPage() {
-  const { receiptConfig, setReceiptConfig, loadingData } = useZahraFinance();
+  const { receiptConfig, setReceiptConfig, loadingData, isAdmin } = useZahraFinance();
 
   const [draft, setDraft] = useState(() => mergeReceiptConfig(receiptConfig));
   const [hasInitialized, setHasInitialized] = useState(false);
@@ -107,6 +108,7 @@ export default function ZahraReceiptFormatPage() {
   }, [templateImg, draft, sample, showGuides, activeFieldKey]);
 
   const updateField = (key, patch) => {
+    if (!isAdmin) return;
     setHasUnsaved(true);
     setDraft((prev) => ({
       ...prev,
@@ -121,10 +123,12 @@ export default function ZahraReceiptFormatPage() {
   };
 
   const resetActiveField = () => {
+    if (!isAdmin) return;
     updateField(activeFieldKey, { ...DEFAULT_RECEIPT_CONFIG.fields[activeFieldKey] });
   };
 
   const handleTemplateUpload = async (e) => {
+    if (!isAdmin) return;
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) {
@@ -166,6 +170,7 @@ export default function ZahraReceiptFormatPage() {
   };
 
   const handleSave = async () => {
+    if (!isAdmin) return;
     setIsSaving(true);
     try {
       const res = await fetch('/api/zahra/settings', {
@@ -207,6 +212,7 @@ export default function ZahraReceiptFormatPage() {
   };
 
   const moveActiveFieldToPointer = (e) => {
+    if (!isAdmin) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
@@ -219,7 +225,7 @@ export default function ZahraReceiptFormatPage() {
   };
 
   const handlePointerDown = (e) => {
-    if (!templateImg) return;
+    if (!templateImg || !isAdmin) return;
     isDraggingRef.current = true;
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -228,7 +234,7 @@ export default function ZahraReceiptFormatPage() {
   };
 
   const handlePointerMove = (e) => {
-    if (!isDraggingRef.current) return;
+    if (!isDraggingRef.current || !isAdmin) return;
     moveActiveFieldToPointer(e);
   };
 
@@ -247,12 +253,14 @@ export default function ZahraReceiptFormatPage() {
             Receipt Format
           </h1>
           <p style={{ fontSize: '0.86rem', color: 'var(--zf-muted)', margin: '4px 0 0' }}>
-            Upload your blank E-Receipt design, tap or drag directly on the preview to align fields, and save.
+            {isAdmin
+              ? 'Upload your blank E-Receipt design, tap or drag directly on the preview to align fields, and save.'
+              : 'Inspect the saved E-Receipt layout, preview with sample text, and download a sample PNG.'}
           </p>
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-          {hasUnsaved && (
+          {isAdmin && hasUnsaved && (
             <span className="zf-badge zf-badge-pending">Unsaved changes</span>
           )}
           <button
@@ -264,17 +272,42 @@ export default function ZahraReceiptFormatPage() {
             {isDownloadingSample ? <Loader2 size={15} className="zf-spin" /> : <Download size={15} />}
             Sample PNG
           </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={isSaving}
-            className="zf-btn zf-btn-olive"
-          >
-            {isSaving ? <Loader2 size={15} className="zf-spin" /> : <Save size={15} />}
-            Save Format
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={isSaving}
+              className="zf-btn zf-btn-olive"
+            >
+              {isSaving ? <Loader2 size={15} className="zf-spin" /> : <Save size={15} />}
+              Save Format
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Viewer Read-Only Notice */}
+      {!isAdmin && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '9px',
+            padding: '11px 14px',
+            borderRadius: '10px',
+            fontSize: '0.85rem',
+            fontWeight: 600,
+            background: 'var(--zf-olive-soft)',
+            color: 'var(--zf-primary)',
+            border: '1px solid var(--zf-border)',
+          }}
+        >
+          <Lock size={16} style={{ flexShrink: 0, color: 'var(--zf-olive)' }} />
+          <span>
+            Read-only preview: Only an admin can upload a new template or modify receipt field positions and styles.
+          </span>
+        </div>
+      )}
 
       {/* Status Banner */}
       {banner && (
@@ -304,30 +337,38 @@ export default function ZahraReceiptFormatPage() {
             1. Blank E-Receipt Template Image
           </div>
           <div style={{ fontSize: '0.8rem', color: 'var(--zf-muted)', marginTop: '2px' }}>
-            Upload a clean PNG or JPG without donor text (recommended ratio: 4:5 portrait, e.g. 1080×1350).
+            {isAdmin
+              ? 'Upload a clean PNG or JPG without donor text (recommended ratio: 4:5 portrait, e.g. 1080×1350).'
+              : draft.template_url
+                ? 'Active template configured by admin.'
+                : 'No template has been uploaded yet.'}
           </div>
         </div>
-        <label
-          className={`zf-btn ${isUploading ? 'zf-btn-outline' : 'zf-btn-primary'}`}
-          style={{ cursor: isUploading ? 'not-allowed' : 'pointer' }}
-        >
-          {isUploading ? (
-            <>
-              <Loader2 size={15} className="zf-spin" /> Uploading...
-            </>
-          ) : (
-            <>
-              <Upload size={15} /> {draft.template_url ? 'Replace Template' : 'Upload Template'}
-            </>
-          )}
-          <input
-            type="file"
-            accept="image/*"
-            onChange={handleTemplateUpload}
-            disabled={isUploading}
-            style={{ display: 'none' }}
-          />
-        </label>
+        {isAdmin ? (
+          <label
+            className={`zf-btn ${isUploading ? 'zf-btn-outline' : 'zf-btn-primary'}`}
+            style={{ cursor: isUploading ? 'not-allowed' : 'pointer' }}
+          >
+            {isUploading ? (
+              <>
+                <Loader2 size={15} className="zf-spin" /> Uploading...
+              </>
+            ) : (
+              <>
+                <Upload size={15} /> {draft.template_url ? 'Replace Template' : 'Upload Template'}
+              </>
+            )}
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleTemplateUpload}
+              disabled={isUploading}
+              style={{ display: 'none' }}
+            />
+          </label>
+        ) : (
+          <span className="zf-badge zf-badge-neutral">Read Only</span>
+        )}
       </div>
 
       {/* Main Editor Grid */}
@@ -352,7 +393,11 @@ export default function ZahraReceiptFormatPage() {
             <div style={{ padding: '60px 20px', textAlign: 'center', border: '2px dashed var(--zf-border)', borderRadius: '12px', color: 'var(--zf-muted)', background: 'var(--zf-surface-alt)' }}>
               <ImageIcon size={36} style={{ margin: '0 auto 10px', opacity: 0.45 }} />
               <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>No template uploaded yet</div>
-              <div style={{ fontSize: '0.78rem', marginTop: '4px' }}>Upload your blank E-Receipt image above to start aligning fields.</div>
+              <div style={{ fontSize: '0.78rem', marginTop: '4px' }}>
+                {isAdmin
+                  ? 'Upload your blank E-Receipt image above to start aligning fields.'
+                  : 'Ask an admin to upload the blank E-Receipt image.'}
+              </div>
             </div>
           ) : imgLoading || loadingData ? (
             <div style={{ padding: '60px 20px', textAlign: 'center', color: 'var(--zf-muted)' }}>
@@ -362,7 +407,15 @@ export default function ZahraReceiptFormatPage() {
           ) : (
             <>
               <div style={{ fontSize: '0.76rem', color: 'var(--zf-muted)', marginBottom: '8px' }}>
-                Tip: Tap or drag anywhere on the image to move <strong style={{ color: 'var(--zf-olive)' }}>{activeField.label}</strong>.
+                {isAdmin ? (
+                  <>
+                    Tip: Tap or drag anywhere on the image to move <strong style={{ color: 'var(--zf-olive)' }}>{activeField.label}</strong>.
+                  </>
+                ) : (
+                  <>
+                    Highlighting <strong style={{ color: 'var(--zf-olive)' }}>{activeField.label}</strong> position (read-only).
+                  </>
+                )}
               </div>
               <div style={{ borderRadius: '12px', overflow: 'hidden', border: '1px solid var(--zf-border)', background: '#EEE7DC', lineHeight: 0 }}>
                 <canvas
@@ -371,7 +424,13 @@ export default function ZahraReceiptFormatPage() {
                   onPointerMove={handlePointerMove}
                   onPointerUp={handlePointerUp}
                   onPointerCancel={handlePointerUp}
-                  style={{ width: '100%', height: 'auto', display: 'block', touchAction: 'none', cursor: 'crosshair' }}
+                  style={{
+                    width: '100%',
+                    height: 'auto',
+                    display: 'block',
+                    touchAction: isAdmin ? 'none' : 'auto',
+                    cursor: isAdmin ? 'crosshair' : 'default',
+                  }}
                 />
               </div>
             </>
@@ -382,7 +441,7 @@ export default function ZahraReceiptFormatPage() {
         <div className="zf-card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
             <div style={{ fontSize: '0.92rem', fontWeight: 800, color: 'var(--zf-primary)', marginBottom: '10px' }}>
-              3. Select Field to Align
+              {isAdmin ? '3. Select Field to Align' : '3. Inspect Field Settings'}
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
               {FIELD_ORDER.map((key) => {
@@ -407,9 +466,22 @@ export default function ZahraReceiptFormatPage() {
             </div>
           </div>
 
-          <div style={{ paddingTop: '14px', borderTop: '1px solid var(--zf-border)', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <fieldset
+            disabled={!isAdmin}
+            style={{
+              border: 'none',
+              padding: '14px 0 0',
+              margin: 0,
+              minWidth: 0,
+              borderTop: '1px solid var(--zf-border)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '14px',
+              opacity: isAdmin ? 1 : 0.72,
+            }}
+          >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '0.88rem', fontWeight: 800, color: 'var(--zf-primary)', cursor: 'pointer' }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '0.88rem', fontWeight: 800, color: 'var(--zf-primary)', cursor: isAdmin ? 'pointer' : 'not-allowed' }}>
                 <input
                   type="checkbox"
                   checked={Boolean(activeField.enabled)}
@@ -488,7 +560,7 @@ export default function ZahraReceiptFormatPage() {
                     type="color"
                     value={activeField.color}
                     onChange={(e) => updateField(activeFieldKey, { color: e.target.value })}
-                    style={{ width: '40px', height: '38px', border: '1px solid var(--zf-border)', borderRadius: '8px', padding: '2px', background: '#FFF', cursor: 'pointer' }}
+                    style={{ width: '40px', height: '38px', border: '1px solid var(--zf-border)', borderRadius: '8px', padding: '2px', background: '#FFF', cursor: isAdmin ? 'pointer' : 'not-allowed' }}
                   />
                   <input
                     type="text"
@@ -550,7 +622,7 @@ export default function ZahraReceiptFormatPage() {
                 ))}
               </div>
             </div>
-          </div>
+          </fieldset>
 
           {/* Sample Text Testing */}
           <div style={{ paddingTop: '14px', borderTop: '1px solid var(--zf-border)' }}>

@@ -43,6 +43,8 @@ export default function ZahraFinanceShell({ children }) {
 
   const [authStatus, setAuthStatus] = useState('checking'); // 'checking' | 'authenticated' | 'unauthenticated'
   const [userId, setUserId] = useState('');
+  const [role, setRole] = useState(null); // 'admin' | 'viewer' | null
+  const isAdmin = role === 'admin';
 
   // Login Form State
   const [loginUser, setLoginUser] = useState('');
@@ -68,6 +70,7 @@ export default function ZahraFinanceShell({ children }) {
   const handleUnauthorized = useCallback(() => {
     setAuthStatus('unauthenticated');
     setUserId('');
+    setRole(null);
     setDonations([]);
     setExpenses([]);
     setReceiptConfig(null);
@@ -128,6 +131,7 @@ export default function ZahraFinanceShell({ children }) {
         if (res.ok) {
           const data = await res.json();
           setUserId(data.userId || '');
+          setRole(data.role || 'viewer');
           setAuthStatus('authenticated');
         } else {
           setAuthStatus('unauthenticated');
@@ -164,6 +168,7 @@ export default function ZahraFinanceShell({ children }) {
       }
 
       setUserId(data.userId || loginUser.trim());
+      setRole(data.role || 'viewer');
       setLoginPass('');
       setAuthStatus('authenticated');
     } catch {
@@ -438,7 +443,7 @@ export default function ZahraFinanceShell({ children }) {
       margin: 0 auto;
     }
 
-    /* Reusable UI primitives for Step 2, 3 & 4 pages */
+    /* Reusable UI primitives */
     .zf-card {
       background: var(--zf-surface);
       border: 1px solid var(--zf-border);
@@ -604,7 +609,7 @@ export default function ZahraFinanceShell({ children }) {
                 Finance &amp; E-Receipt Portal
               </p>
               <p style={{ fontSize: '0.84rem', color: 'var(--zf-muted)', margin: 0 }}>
-                Authorized login for SDC-NITC Financial Secretary
+                Authorized login for SDC-NITC Zahra Centre team
               </p>
             </div>
 
@@ -672,7 +677,7 @@ export default function ZahraFinanceShell({ children }) {
             </form>
 
             <div style={{ textAlign: 'center', marginTop: '20px', fontSize: '0.78rem', color: 'var(--zf-muted)' }}>
-              SDC-NITC Campus Unit • National Institute of Technology Calicut[cite: 13]
+              SDC-NITC Campus Unit • National Institute of Technology Calicut
             </div>
           </div>
         </div>
@@ -684,6 +689,8 @@ export default function ZahraFinanceShell({ children }) {
     <ZahraFinanceContext.Provider
       value={{
         userId,
+        role,
+        isAdmin,
         donations,
         setDonations,
         expenses,
@@ -750,7 +757,22 @@ export default function ZahraFinanceShell({ children }) {
             <div className="zf-sidebar-foot">
               <div className="zf-user-chip">
                 <User size={15} style={{ flexShrink: 0, color: '#D4C4B2' }} />
-                <span>{userId || 'Financial Secretary'}</span>
+                <span style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+                  <span>{userId || (isAdmin ? 'Financial Secretary' : 'Viewer')}</span>
+                  <span
+                    style={{
+                      fontSize: '0.65rem',
+                      padding: '2px 6px',
+                      borderRadius: '999px',
+                      background: isAdmin ? 'rgba(85, 107, 69, 0.55)' : 'rgba(255, 255, 255, 0.16)',
+                      color: '#FFFFFF',
+                      fontWeight: 700,
+                      letterSpacing: '0.02em',
+                    }}
+                  >
+                    {isAdmin ? 'Admin' : 'Viewer'}
+                  </span>
+                </span>
               </div>
               <button type="button" className="zf-logout-btn" onClick={handleLogout}>
                 <LogOut size={16} />
@@ -781,13 +803,17 @@ export default function ZahraFinanceShell({ children }) {
                   </div>
                 </div>
               </div>
-              <Link
-                href="/zahracentre/finance/donations"
-                className="zf-btn zf-btn-olive"
-                style={{ padding: '7px 11px', fontSize: '0.76rem' }}
-              >
-                + Donate
-              </Link>
+              {isAdmin ? (
+                <Link
+                  href="/zahracentre/finance/donations"
+                  className="zf-btn zf-btn-olive"
+                  style={{ padding: '7px 11px', fontSize: '0.76rem' }}
+                >
+                  + Donate
+                </Link>
+              ) : (
+                <span className="zf-badge zf-badge-neutral">Viewer</span>
+              )}
             </header>
 
             <main className="zf-content">

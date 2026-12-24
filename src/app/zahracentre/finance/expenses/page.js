@@ -51,7 +51,7 @@ async function uploadBillToCloudinary(file) {
 }
 
 export default function ZahraExpensesPage() {
-  const { expenses, loadingData, refreshExpenses } = useZahraFinance();
+  const { expenses, loadingData, refreshExpenses, isAdmin } = useZahraFinance();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
@@ -126,6 +126,7 @@ export default function ZahraExpensesPage() {
   };
 
   const openAddModal = () => {
+    if (!isAdmin) return;
     setEditingId(null);
     setForm(EMPTY_FORM());
     setBillFile(null);
@@ -135,6 +136,7 @@ export default function ZahraExpensesPage() {
   };
 
   const openEditModal = (expense) => {
+    if (!isAdmin) return;
     setEditingId(expense.id);
     setForm({
       expense_date: expense.expense_date || new Date().toISOString().slice(0, 10),
@@ -167,6 +169,8 @@ export default function ZahraExpensesPage() {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (!isAdmin) return;
+
     const numericAmount = Number(form.amount);
     if (!form.title.trim()) {
       showBanner('error', 'Please enter an expense title.');
@@ -213,6 +217,7 @@ export default function ZahraExpensesPage() {
   };
 
   const handleDelete = async (expense) => {
+    if (!isAdmin) return;
     if (!confirm(`Delete expense "${expense.title}" (${formatINR(expense.amount)})?`)) return;
     setDeletingId(expense.id);
     try {
@@ -308,12 +313,16 @@ export default function ZahraExpensesPage() {
             Expenses
           </h1>
           <p style={{ fontSize: '0.86rem', color: 'var(--zf-muted)', margin: '4px 0 0' }}>
-            Log construction expenses and optionally attach bill photos (stored on Cloudinary).
+            {isAdmin
+              ? 'Log construction expenses and optionally attach bill photos (stored on Cloudinary).'
+              : 'View construction expenses and attached bill images. Adding, editing, or deleting entries requires an admin account.'}
           </p>
         </div>
-        <button type="button" onClick={openAddModal} className="zf-btn zf-btn-primary">
-          <Plus size={16} /> Add Expense
-        </button>
+        {isAdmin && (
+          <button type="button" onClick={openAddModal} className="zf-btn zf-btn-primary">
+            <Plus size={16} /> Add Expense
+          </button>
+        )}
       </div>
 
       {/* Status Banner */}
@@ -385,10 +394,12 @@ export default function ZahraExpensesPage() {
         </div>
       ) : filteredExpenses.length === 0 ? (
         <div className="zf-card" style={{ textAlign: 'center', padding: '48px 20px', color: 'var(--zf-muted)' }}>
-          <p style={{ fontWeight: 700, margin: '0 0 12px' }}>No expenses logged yet.</p>
-          <button type="button" onClick={openAddModal} className="zf-btn zf-btn-primary">
-            <Plus size={15} /> Log First Expense
-          </button>
+          <p style={{ fontWeight: 700, margin: isAdmin ? '0 0 12px' : 0 }}>No expenses logged yet.</p>
+          {isAdmin && (
+            <button type="button" onClick={openAddModal} className="zf-btn zf-btn-primary">
+              <Plus size={15} /> Log First Expense
+            </button>
+          )}
         </div>
       ) : (
         <>
@@ -403,7 +414,7 @@ export default function ZahraExpensesPage() {
                   <th>Category</th>
                   <th>Amount</th>
                   <th>Bill</th>
-                  <th style={{ textAlign: 'right', width: '110px' }}>Actions</th>
+                  {isAdmin && <th style={{ textAlign: 'right', width: '110px' }}>Actions</th>}
                 </tr>
               </thead>
               <tbody>
@@ -437,31 +448,33 @@ export default function ZahraExpensesPage() {
                         <span style={{ fontSize: '0.8rem', color: 'var(--zf-muted)' }}>—</span>
                       )}
                     </td>
-                    <td>
-                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(e)}
-                          className="zf-btn zf-btn-outline"
-                          style={{ padding: '6px 9px' }}
-                          title="Edit expense"
-                          aria-label={`Edit ${e.title}`}
-                        >
-                          <Edit2 size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(e)}
-                          disabled={deletingId === e.id}
-                          className="zf-btn zf-btn-danger"
-                          style={{ padding: '6px 9px' }}
-                          title="Delete expense"
-                          aria-label={`Delete ${e.title}`}
-                        >
-                          {deletingId === e.id ? <Loader2 size={14} className="zf-spin" /> : <Trash2 size={14} />}
-                        </button>
-                      </div>
-                    </td>
+                    {isAdmin && (
+                      <td>
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(e)}
+                            className="zf-btn zf-btn-outline"
+                            style={{ padding: '6px 9px' }}
+                            title="Edit expense"
+                            aria-label={`Edit ${e.title}`}
+                          >
+                            <Edit2 size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(e)}
+                            disabled={deletingId === e.id}
+                            className="zf-btn zf-btn-danger"
+                            style={{ padding: '6px 9px' }}
+                            title="Delete expense"
+                            aria-label={`Delete ${e.title}`}
+                          >
+                            {deletingId === e.id ? <Loader2 size={14} className="zf-spin" /> : <Trash2 size={14} />}
+                          </button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -500,31 +513,37 @@ export default function ZahraExpensesPage() {
                   <div style={{ fontSize: '0.78rem', color: 'var(--zf-muted)', marginTop: '6px' }}>{e.notes}</div>
                 )}
 
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '12px' }}>
-                  {e.bill_url && (
-                    <button
-                      type="button"
-                      onClick={() => setViewingBill(e)}
-                      className="zf-btn zf-btn-olive"
-                      style={{ flex: '1 1 100%', padding: '8px' }}
-                    >
-                      <Eye size={14} /> View Bill
-                    </button>
-                  )}
-                  <button type="button" onClick={() => openEditModal(e)} className="zf-btn zf-btn-outline" style={{ flex: 1, padding: '8px' }}>
-                    <Edit2 size={14} /> Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(e)}
-                    disabled={deletingId === e.id}
-                    className="zf-btn zf-btn-danger"
-                    style={{ flex: 1, padding: '8px' }}
-                  >
-                    {deletingId === e.id ? <Loader2 size={14} className="zf-spin" /> : <Trash2 size={14} />}
-                    Delete
-                  </button>
-                </div>
+                {(e.bill_url || isAdmin) && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '12px' }}>
+                    {e.bill_url && (
+                      <button
+                        type="button"
+                        onClick={() => setViewingBill(e)}
+                        className="zf-btn zf-btn-olive"
+                        style={{ flex: '1 1 100%', padding: '8px' }}
+                      >
+                        <Eye size={14} /> View Bill
+                      </button>
+                    )}
+                    {isAdmin && (
+                      <>
+                        <button type="button" onClick={() => openEditModal(e)} className="zf-btn zf-btn-outline" style={{ flex: 1, padding: '8px' }}>
+                          <Edit2 size={14} /> Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(e)}
+                          disabled={deletingId === e.id}
+                          className="zf-btn zf-btn-danger"
+                          style={{ flex: 1, padding: '8px' }}
+                        >
+                          {deletingId === e.id ? <Loader2 size={14} className="zf-spin" /> : <Trash2 size={14} />}
+                          Delete
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -532,7 +551,7 @@ export default function ZahraExpensesPage() {
       )}
 
       {/* Add / Edit Expense Modal */}
-      {isModalOpen && (
+      {isAdmin && isModalOpen && (
         <div className="ze-modal-backdrop" onClick={() => setIsModalOpen(false)}>
           <div className="ze-modal-box" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>

@@ -16,9 +16,10 @@ function getSecret() {
   return secret;
 }
 
-export function createZahraSessionToken(userId) {
+export function createZahraSessionToken(userId, role) {
   const payload = {
     userId,
+    role: role === 'admin' ? 'admin' : 'viewer',
     exp: Date.now() + ZAHRA_SESSION_MAX_AGE * 1000,
   };
   const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url');
@@ -49,7 +50,12 @@ export function verifyZahraSessionToken(token) {
     }
 
     const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
-    if (!payload?.userId || !payload?.exp || Date.now() > payload.exp) {
+    if (
+      !payload?.userId ||
+      !payload?.exp ||
+      (payload.role !== 'admin' && payload.role !== 'viewer') ||
+      Date.now() > payload.exp
+    ) {
       return null;
     }
 

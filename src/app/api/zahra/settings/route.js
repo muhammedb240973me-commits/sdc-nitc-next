@@ -96,6 +96,9 @@ export async function GET() {
 export async function POST(request) {
   const session = await verifyZahraSession();
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (session.role !== 'admin') {
+    return NextResponse.json({ error: 'Forbidden: View-only account.' }, { status: 403 });
+  }
 
   try {
     const body = await request.json();

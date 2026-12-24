@@ -36,7 +36,7 @@ const EMPTY_FORM = () => ({
 });
 
 export default function ZahraDonationsPage() {
-  const { donations, loadingData, refreshDonations } = useZahraFinance();
+  const { donations, loadingData, refreshDonations, isAdmin } = useZahraFinance();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All'); // All | Sent | Pending | NoMobile
@@ -85,12 +85,14 @@ export default function ZahraDonationsPage() {
   );
 
   const openAddModal = () => {
+    if (!isAdmin) return;
     setEditingId(null);
     setForm(EMPTY_FORM());
     setIsModalOpen(true);
   };
 
   const openEditModal = (donation) => {
+    if (!isAdmin) return;
     setEditingId(donation.id);
     setForm({
       donor_name: donation.donor_name || '',
@@ -106,6 +108,8 @@ export default function ZahraDonationsPage() {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (!isAdmin) return;
+
     const numericAmount = Number(form.amount);
     if (!form.donor_name.trim()) {
       showBanner('error', 'Please enter the donor name.');
@@ -153,6 +157,7 @@ export default function ZahraDonationsPage() {
   };
 
   const handleDelete = async (donation) => {
+    if (!isAdmin) return;
     if (!confirm(`Delete donation from "${donation.donor_name}" (${formatINR(donation.amount)})? This cannot be undone.`)) {
       return;
     }
@@ -255,12 +260,16 @@ export default function ZahraDonationsPage() {
             Donations
           </h1>
           <p style={{ fontSize: '0.86rem', color: 'var(--zf-muted)', margin: '4px 0 0' }}>
-            Track alumni contributions. Mobile number and batch are optional for UPI / GPay entries.
+            {isAdmin
+              ? 'Track alumni contributions. Mobile number and batch are optional for UPI / GPay entries.'
+              : 'View alumni contributions. Adding, editing, or deleting entries requires an admin account.'}
           </p>
         </div>
-        <button type="button" onClick={openAddModal} className="zf-btn zf-btn-olive">
-          <Plus size={16} /> Add Donation
-        </button>
+        {isAdmin && (
+          <button type="button" onClick={openAddModal} className="zf-btn zf-btn-olive">
+            <Plus size={16} /> Add Donation
+          </button>
+        )}
       </div>
 
       {/* Banner */}
@@ -342,10 +351,12 @@ export default function ZahraDonationsPage() {
         </div>
       ) : filteredDonations.length === 0 ? (
         <div className="zf-card" style={{ textAlign: 'center', padding: '48px 20px', color: 'var(--zf-muted)' }}>
-          <p style={{ fontWeight: 700, margin: '0 0 12px' }}>No donations found.</p>
-          <button type="button" onClick={openAddModal} className="zf-btn zf-btn-olive">
-            <Plus size={15} /> Add First Donation
-          </button>
+          <p style={{ fontWeight: 700, margin: isAdmin ? '0 0 12px' : 0 }}>No donations found.</p>
+          {isAdmin && (
+            <button type="button" onClick={openAddModal} className="zf-btn zf-btn-olive">
+              <Plus size={15} /> Add First Donation
+            </button>
+          )}
         </div>
       ) : (
         <>
@@ -361,7 +372,7 @@ export default function ZahraDonationsPage() {
                   <th>Mobile Number</th>
                   <th>Batch</th>
                   <th>Receipt</th>
-                  <th style={{ textAlign: 'right', width: '110px' }}>Actions</th>
+                  {isAdmin && <th style={{ textAlign: 'right', width: '110px' }}>Actions</th>}
                 </tr>
               </thead>
               <tbody>
@@ -388,31 +399,33 @@ export default function ZahraDonationsPage() {
                         {d.whatsapp_sent ? 'Sent' : 'Pending'}
                       </span>
                     </td>
-                    <td>
-                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(d)}
-                          className="zf-btn zf-btn-outline"
-                          style={{ padding: '6px 9px' }}
-                          title="Edit donation"
-                          aria-label={`Edit ${d.donor_name}`}
-                        >
-                          <Edit2 size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(d)}
-                          disabled={deletingId === d.id}
-                          className="zf-btn zf-btn-danger"
-                          style={{ padding: '6px 9px' }}
-                          title="Delete donation"
-                          aria-label={`Delete ${d.donor_name}`}
-                        >
-                          {deletingId === d.id ? <Loader2 size={14} className="zf-spin" /> : <Trash2 size={14} />}
-                        </button>
-                      </div>
-                    </td>
+                    {isAdmin && (
+                      <td>
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(d)}
+                            className="zf-btn zf-btn-outline"
+                            style={{ padding: '6px 9px' }}
+                            title="Edit donation"
+                            aria-label={`Edit ${d.donor_name}`}
+                          >
+                            <Edit2 size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(d)}
+                            disabled={deletingId === d.id}
+                            className="zf-btn zf-btn-danger"
+                            style={{ padding: '6px 9px' }}
+                            title="Delete donation"
+                            aria-label={`Delete ${d.donor_name}`}
+                          >
+                            {deletingId === d.id ? <Loader2 size={14} className="zf-spin" /> : <Trash2 size={14} />}
+                          </button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -456,21 +469,23 @@ export default function ZahraDonationsPage() {
                   )}
                 </div>
 
-                <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
-                  <button type="button" onClick={() => openEditModal(d)} className="zf-btn zf-btn-outline" style={{ flex: 1, padding: '8px' }}>
-                    <Edit2 size={14} /> Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(d)}
-                    disabled={deletingId === d.id}
-                    className="zf-btn zf-btn-danger"
-                    style={{ flex: 1, padding: '8px' }}
-                  >
-                    {deletingId === d.id ? <Loader2 size={14} className="zf-spin" /> : <Trash2 size={14} />}
-                    Delete
-                  </button>
-                </div>
+                {isAdmin && (
+                  <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+                    <button type="button" onClick={() => openEditModal(d)} className="zf-btn zf-btn-outline" style={{ flex: 1, padding: '8px' }}>
+                      <Edit2 size={14} /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(d)}
+                      disabled={deletingId === d.id}
+                      className="zf-btn zf-btn-danger"
+                      style={{ flex: 1, padding: '8px' }}
+                    >
+                      {deletingId === d.id ? <Loader2 size={14} className="zf-spin" /> : <Trash2 size={14} />}
+                      Delete
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -478,7 +493,7 @@ export default function ZahraDonationsPage() {
       )}
 
       {/* Add / Edit Donation Modal */}
-      {isModalOpen && (
+      {isAdmin && isModalOpen && (
         <div className="zd-modal-backdrop" onClick={() => setIsModalOpen(false)}>
           <div className="zd-modal-box" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
