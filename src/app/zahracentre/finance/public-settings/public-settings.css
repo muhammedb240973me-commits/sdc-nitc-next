@@ -1,0 +1,370 @@
+/* ============================================
+   Zahra Centre — Public Page Settings
+   Scoped under .zps-page
+   ============================================ */
+
+body:has(.zps-page) {
+  margin: 0;
+  background: #f4f6f4;
+}
+
+.zps-page {
+  --zps-bg: #f4f6f4;
+  --zps-surface: #ffffff;
+  --zps-emerald: #0b3b2e;
+  --zps-emerald-mid: #14533f;
+  --zps-emerald-light: #e7f1ed;
+  --zps-gold: #c8a24b;
+  --zps-ink: #13201b;
+  --zps-muted: #52635c;
+  --zps-border: rgba(11, 59, 46, 0.14);
+
+  min-height: 100vh;
+  background: var(--zps-bg);
+  color: var(--zps-ink);
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  line-height: 1.5;
+  padding: 24px 16px 40px;
+}
+
+.zps-page *,
+.zps-page *::before,
+.zps-page *::after {
+  box-sizing: border-box;
+}
+
+.zps-container {
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+.zps-loading {
+  max-width: 920px;
+  margin: 48px auto;
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--zps-surface);
+  border: 1px solid var(--zps-border);
+  color: var(--zps-emerald);
+  font-weight: 700;
+}
+
+/* ---------- Header ---------- */
+.zps-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.zps-back {
+  display: inline-block;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--zps-emerald);
+  text-decoration: none;
+  margin-bottom: 6px;
+}
+
+.zps-back:hover {
+  text-decoration: underline;
+}
+
+.zps-title {
+  margin: 0;
+  font-size: clamp(1.5rem, 3.2vw, 1.95rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--zps-emerald);
+}
+
+.zps-sub {
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+  color: var(--zps-muted);
+}
+
+.zps-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.82em;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--zps-emerald-light);
+  color: var(--zps-emerald);
+}
+
+/* ---------- Status Alert ---------- */
+.zps-alert {
+  padding: 13px 16px;
+  border-radius: 14px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin-bottom: 18px;
+  border: 1px solid transparent;
+}
+
+.zps-alert.success {
+  background: #e9f4ee;
+  border-color: rgba(11, 59, 46, 0.25);
+  color: #0b3b2e;
+}
+
+.zps-alert.error {
+  background: #fdf4f4;
+  border-color: #e7baba;
+  color: #8e2424;
+}
+
+/* ---------- Cards & Form Layout ---------- */
+.zps-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.zps-card {
+  background: var(--zps-surface);
+  border: 1px solid var(--zps-border);
+  border-radius: 18px;
+  padding: 20px;
+  box-shadow: 0 10px 28px -18px rgba(11, 59, 46, 0.16);
+}
+
+.zps-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.zps-card-title {
+  margin: 0 0 16px;
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: var(--zps-emerald);
+}
+
+.zps-card-head .zps-card-title {
+  margin: 0;
+}
+
+.zps-grid-2,
+.zps-grid-3,
+.zps-grid-phone {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.zps-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.zps-mt-14 {
+  margin-top: 14px;
+}
+
+.zps-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--zps-emerald);
+}
+
+.zps-input,
+.zps-textarea {
+  width: 100%;
+  padding: 10px 13px;
+  border-radius: 12px;
+  border: 1.5px solid var(--zps-border);
+  background: #ffffff;
+  color: var(--zps-ink);
+  font-family: inherit;
+  font-size: 0.9rem;
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.zps-textarea {
+  resize: vertical;
+  min-height: 82px;
+}
+
+.zps-input:focus,
+.zps-textarea:focus {
+  border-color: var(--zps-emerald);
+  box-shadow: 0 0 0 3px rgba(11, 59, 46, 0.1);
+}
+
+.zps-help {
+  margin: 5px 0 0;
+  font-size: 0.76rem;
+  color: var(--zps-muted);
+}
+
+/* ---------- Toggle Cards ---------- */
+.zps-toggle-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.zps-toggle-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--zps-border);
+  background: #fafcfb;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--zps-ink);
+  cursor: pointer;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.zps-toggle-card:hover {
+  border-color: var(--zps-emerald);
+  background: var(--zps-emerald-light);
+}
+
+.zps-toggle-card input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--zps-emerald);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+/* ---------- Offers List ---------- */
+.zps-offers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.zps-offer-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--zps-border);
+  background: #fafcfb;
+}
+
+/* ---------- Buttons ---------- */
+.zps-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: none;
+  cursor: pointer;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  padding: 10px 18px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform 0.15s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.zps-btn:active {
+  transform: scale(0.98);
+}
+
+.zps-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.zps-btn-primary {
+  background: linear-gradient(135deg, var(--zps-emerald), var(--zps-emerald-mid));
+  color: #ffffff;
+  box-shadow: 0 8px 20px -10px rgba(11, 59, 46, 0.55);
+}
+
+.zps-btn-primary:hover:not(:disabled) {
+  box-shadow: 0 12px 24px -10px rgba(11, 59, 46, 0.65);
+}
+
+.zps-btn-outline {
+  background: #ffffff;
+  color: var(--zps-emerald);
+  border: 1.5px solid rgba(11, 59, 46, 0.24);
+}
+
+.zps-btn-outline:hover:not(:disabled) {
+  border-color: var(--zps-emerald);
+  background: var(--zps-emerald-light);
+}
+
+.zps-btn-danger {
+  background: #fdf4f4;
+  color: #9f2d2d;
+  border: 1px solid #eccbcb;
+  padding: 9px 14px;
+  font-size: 0.82rem;
+}
+
+.zps-btn-danger:hover {
+  background: #fae6e6;
+}
+
+.zps-btn-sm {
+  padding: 7px 13px;
+  font-size: 0.8rem;
+}
+
+/* ---------- Sticky Save Bar ---------- */
+.zps-sticky-bar {
+  position: sticky;
+  bottom: 14px;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  border: 1px solid var(--zps-border);
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 14px 36px -14px rgba(11, 59, 46, 0.25);
+}
+
+/* ---------- Responsive ---------- */
+@media (min-width: 640px) {
+  .zps-page {
+    padding: 32px 24px 48px;
+  }
+  .zps-card {
+    padding: 24px;
+  }
+  .zps-grid-2,
+  .zps-toggle-grid,
+  .zps-grid-phone {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .zps-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .zps-offer-row {
+    grid-template-columns: 1fr 2fr auto;
+    align-items: center;
+  }
+}
