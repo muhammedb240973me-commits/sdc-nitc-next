@@ -18,6 +18,7 @@ import {
   Loader2,
   Building2,
   AlertCircle,
+  Settings
 } from 'lucide-react';
 
 const ZahraFinanceContext = createContext(null);
@@ -36,6 +37,7 @@ const NAV_ITEMS = [
   { label: 'Expenses', href: '/zahracentre/finance/expenses', icon: Receipt },
   { label: 'E-Receipt', href: '/zahracentre/finance/receipts', icon: FileText },
   { label: 'Receipt Format', href: '/zahracentre/finance/receipt-format', icon: SlidersHorizontal },
+  { label: 'Public Page Settings', href: '/zahracentre/finance/public-settings', icon: Settings },
 ];
 
 export default function ZahraFinanceShell({ children }) {
