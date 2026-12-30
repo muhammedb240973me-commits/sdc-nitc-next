@@ -12,6 +12,13 @@ import {
   AlertCircle,
   CheckCircle2,
 } from 'lucide-react';
+import {
+  loadImage,
+  drawReceiptToCanvas,
+  renderReceiptBlob,
+  formatReceiptAmount,
+  formatReceiptDate,
+} from '@/components/zahra-finance/receiptCanvas';
 
 const DEFAULT_ADMIN_CONTACTS = {
   phones: ['+919947869318', '+919562470788'],
@@ -19,167 +26,17 @@ const DEFAULT_ADMIN_CONTACTS = {
   email: 'ssfnitcalicut@gmail.com',
 };
 
-function formatINR(amount) {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 0,
-  }).format(Number(amount || 0));
-}
-
-function formatDate(dateStr) {
-  if (!dateStr) return '—';
-  const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return String(dateStr);
-  return d.toLocaleDateString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
-}
-
 function cleanDigits(phone) {
   return String(phone || '').replace(/\D/g, '');
 }
 
-function loadImage(src) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = reject;
-    img.src = src;
-  });
-}
-
-// Draws using zahra_finance_settings.receipt_format if available, else a crisp branded fallback
-async function renderReceipt(canvas, receipt, receiptFormat) {
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return { tainted: false };
-
-  const templateUrl = receiptFormat?.template_url;
-  const fieldValues = {
-    donor_name: receipt.donor_name || 'Well-Wisher',
-    name: receipt.donor_name || 'Well-Wisher',
-    amount: formatINR(receipt.amount),
-    amount_raw: String(receipt.amount || 0),
-    receipt_no: receipt.receipt_no || '—',
-    receipt_number: receipt.receipt_no || '—',
-    donation_date: formatDate(receipt.donated_at),
-    donated_at: formatDate(receipt.donated_at),
-    date: formatDate(receipt.donated_at),
-    payment_mode: receipt.payment_mode || 'UPI',
-    mobile_number: receipt.mobile_number || '',
-  };
-
-  if (templateUrl) {
-    try {
-      const img = await loadImage(templateUrl);
-      canvas.width = img.naturalWidth || 1200;
-      canvas.height = img.naturalHeight || 800;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-      const fields = receiptFormat?.fields || receiptFormat?.positions || {};
-      for (const [key, cfg] of Object.entries(fields)) {
-        if (!cfg || typeof cfg !== 'object') continue;
-        if (cfg.visible === false || cfg.enabled === false) continue;
-        const text = fieldValues[key];
-        if (!text) continue;
-
-        const fontSize = Number(cfg.fontSize || cfg.size || 28);
-        const fontWeight = cfg.fontWeight || (cfg.bold ? '700' : '600');
-        const fontFamily = cfg.fontFamily || 'Inter, system-ui, sans-serif';
-        ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
-        ctx.fillStyle = cfg.color || '#0b3b2e';
-        ctx.textAlign = cfg.align || 'left';
-        ctx.textBaseline = 'middle';
-
-        const x = Number(cfg.x || 0);
-        const y = Number(cfg.y || 0);
-        ctx.fillText(String(text), x, y);
-      }
-
-      return { tainted: false };
-    } catch {
-      // Fall through to clean branded receipt if remote template fails to load
-    }
-  }
-
-  // Fallback branded E-Receipt
-  const w = 1200;
-  const h = 760;
-  canvas.width = w;
-  canvas.height = h;
-
-  const grad = ctx.createLinearGradient(0, 0, w, h);
-  grad.addColorStop(0, '#07281f');
-  grad.addColorStop(1, '#14533f');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, w, h);
-
-  ctx.strokeStyle = '#c8a24b';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(30, 30, w - 60, h - 60);
-
-  ctx.fillStyle = '#faf8f4';
-  ctx.fillRect(62, 168, w - 124, h - 252);
-
-  ctx.fillStyle = '#f7e4b1';
-  ctx.textAlign = 'left';
-  ctx.font = '700 20px Inter, system-ui, sans-serif';
-  ctx.fillText('STUDENTS’ DEVELOPMENT CELL · NIT CALICUT', 64, 92);
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '800 42px Inter, system-ui, sans-serif';
-  ctx.fillText('Zahra Centre E-Receipt', 64, 138);
-
-  ctx.fillStyle = '#f7e4b1';
-  ctx.textAlign = 'right';
-  ctx.font = '700 24px Inter, system-ui, sans-serif';
-  ctx.fillText(`No: ${fieldValues.receipt_no}`, w - 64, 128);
-
-  const drawField = (label, value, x, y, valueSize = 30) => {
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#5f7069';
-    ctx.font = '700 18px Inter, system-ui, sans-serif';
-    ctx.fillText(label.toUpperCase(), x, y);
-    ctx.fillStyle = '#0b3b2e';
-    ctx.font = `800 ${valueSize}px Inter, system-ui, sans-serif`;
-    ctx.fillText(String(value), x, y + 40);
-  };
-
-  drawField('Received With Thanks From', fieldValues.donor_name, 110, 240, 36);
-  drawField('Amount Contributed', fieldValues.amount, 110, 360, 44);
-  drawField('Date', fieldValues.donation_date, 680, 360, 30);
-  drawField('Payment Mode', fieldValues.payment_mode, 110, 488, 28);
-  drawField('Mobile Number', receipt.mobile_number || '—', 680, 488, 28);
-
-  ctx.strokeStyle = 'rgba(11, 59, 46, 0.14)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(110, 578);
-  ctx.lineTo(w - 110, 578);
-  ctx.stroke();
-
-  ctx.fillStyle = '#52635c';
-  ctx.font = '600 20px Inter, system-ui, sans-serif';
-  ctx.fillText('Thank you for supporting Zahra Centre at NIT Calicut.', 110, 622);
-  ctx.textAlign = 'right';
-  ctx.fillStyle = '#9e7828';
-  ctx.font = '700 19px Inter, system-ui, sans-serif';
-  ctx.fillText('sdcnitc.vercel.app/zahracentre', w - 110, 622);
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(255,255,255,0.72)';
-  ctx.font = '600 17px Inter, system-ui, sans-serif';
-  ctx.fillText(
-    'Computer-generated receipt · SDC Secretariat, Alqamar, Companymukk, Kerala - 673601',
-    w / 2,
-    h - 48
-  );
-
-  return { tainted: false };
+function buildSafeFilename(donation) {
+  const cleanName = (donation?.donor_name || 'Donor')
+    .replace(/[^a-zA-Z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 32);
+  const receiptPart = (donation?.receipt_no || 'ZC').replace(/[^a-zA-Z0-9-]+/g, '');
+  return `${receiptPart}-${cleanName || 'Receipt'}.png`;
 }
 
 export default function ReceiptLookupModal({ open, onClose, contacts }) {
@@ -188,13 +45,16 @@ export default function ReceiptLookupModal({ open, onClose, contacts }) {
   const [errorMsg, setErrorMsg] = useState('');
   const [notFoundMsg, setNotFoundMsg] = useState('');
   const [receipts, setReceipts] = useState([]);
-  const [receiptFormat, setReceiptFormat] = useState(null);
+  const [receiptConfig, setReceiptConfig] = useState(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [rendering, setRendering] = useState(false);
+  const [templateImg, setTemplateImg] = useState(null);
+  const [imgError, setImgError] = useState('');
+  const [downloading, setDownloading] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
 
   const canvasRef = useRef(null);
   const activeReceipt = receipts[selectedIndex] || null;
+  const templateUrl = receiptConfig?.template_url || '';
 
   const adminContacts = {
     phones:
@@ -222,20 +82,39 @@ export default function ReceiptLookupModal({ open, onClose, contacts }) {
     };
   }, [open, onClose]);
 
+  // Preload template using the exact same loader as zahracentre/finance/receipts
   useEffect(() => {
-    if (!open || !activeReceipt || !canvasRef.current) return;
-    let cancelled = false;
-    setRendering(true);
-    setDownloaded(false);
-
-    renderReceipt(canvasRef.current, activeReceipt, receiptFormat).finally(() => {
-      if (!cancelled) setRendering(false);
-    });
-
+    let active = true;
+    setImgError('');
+    if (!templateUrl) {
+      setTemplateImg(null);
+      return;
+    }
+    loadImage(templateUrl)
+      .then((img) => {
+        if (active) setTemplateImg(img);
+      })
+      .catch((err) => {
+        if (active) {
+          setTemplateImg(null);
+          setImgError(err.message || 'Could not load receipt template image.');
+        }
+      });
     return () => {
-      cancelled = true;
+      active = false;
     };
-  }, [open, activeReceipt, receiptFormat]);
+  }, [templateUrl]);
+
+  // Draw preview using the exact same canvas renderer & options as zahracentre/finance/receipts
+  useEffect(() => {
+    if (open && activeReceipt && templateImg && canvasRef.current) {
+      setDownloaded(false);
+      drawReceiptToCanvas(canvasRef.current, templateImg, receiptConfig, activeReceipt, {
+        showGuides: false,
+        maxWidth: 1080,
+      });
+    }
+  }, [open, activeReceipt, templateImg, receiptConfig]);
 
   if (!open) return null;
 
@@ -243,6 +122,7 @@ export default function ReceiptLookupModal({ open, onClose, contacts }) {
     e.preventDefault();
     setErrorMsg('');
     setNotFoundMsg('');
+    setImgError('');
     setReceipts([]);
     setSelectedIndex(0);
     setDownloaded(false);
@@ -276,7 +156,7 @@ export default function ReceiptLookupModal({ open, onClose, contacts }) {
         return;
       }
 
-      setReceiptFormat(data.receiptFormat || null);
+      setReceiptConfig(data.receiptConfig || data.receiptFormat || null);
       setReceipts(data.receipts || []);
     } catch {
       setErrorMsg('Network error. Please check your connection and try again.');
@@ -285,23 +165,29 @@ export default function ReceiptLookupModal({ open, onClose, contacts }) {
     }
   }
 
-  function handleDownload() {
-    if (!canvasRef.current || !activeReceipt) return;
+  async function handleDownload() {
+    if (!activeReceipt || !templateUrl) return;
+    setDownloading(true);
+    setErrorMsg('');
     try {
-      const dataUrl = canvasRef.current.toDataURL('image/png');
+      const blob = await renderReceiptBlob(receiptConfig, activeReceipt);
+      const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
-      const safeNo = String(activeReceipt.receipt_no || 'receipt').replace(/[^a-zA-Z0-9-_]/g, '');
-      link.download = `Zahra-Centre-Receipt-${safeNo}.png`;
-      link.href = dataUrl;
+      link.href = url;
+      link.download = buildSafeFilename(activeReceipt);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
       setDownloaded(true);
       setTimeout(() => setDownloaded(false), 3000);
-    } catch {
+    } catch (err) {
       setErrorMsg(
-        'Could not export this receipt image due to template image permissions. Please contact the admins for a copy.'
+        err.message ||
+          'Could not generate receipt PNG. Please contact the admins for a copy.'
       );
+    } finally {
+      setDownloading(false);
     }
   }
 
@@ -447,14 +333,14 @@ export default function ReceiptLookupModal({ open, onClose, contacts }) {
                           {item.donor_name}
                         </div>
                         <div style={{ fontSize: '0.78rem', color: '#52635c' }}>
-                          #{item.receipt_no || '—'} · {formatDate(item.donated_at)}
+                          {item.receipt_no || '—'} · {formatReceiptDate(item.donation_date) || '—'}
                         </div>
                       </div>
                       <div
                         className="zc-tabular"
                         style={{ fontWeight: 800, color: '#0b3b2e', fontSize: '0.95rem' }}
                       >
-                        {formatINR(item.amount)}
+                        {formatReceiptAmount(item.amount)}
                       </div>
                     </button>
                   ))}
@@ -462,33 +348,88 @@ export default function ReceiptLookupModal({ open, onClose, contacts }) {
               </>
             )}
 
-            <div className="zc-canvas-wrap">
-              <canvas ref={canvasRef} aria-label="Zahra Centre donation receipt preview" />
-            </div>
-
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: 10,
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginTop: 14,
-              }}
-            >
-              <div style={{ fontSize: '0.8rem', color: '#52635c' }}>
-                {rendering ? 'Preparing receipt…' : `Receipt #${activeReceipt?.receipt_no || '—'}`}
+            {!templateUrl ? (
+              <div className="zc-notfound-box" style={{ background: '#FEF3C7', borderColor: '#FDE68A' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    fontWeight: 700,
+                    color: '#92400E',
+                    fontSize: '0.88rem',
+                  }}
+                >
+                  <AlertCircle size={18} style={{ flexShrink: 0 }} />
+                  Receipt template is not available yet. Please contact the admins.
+                </div>
               </div>
-              <button
-                type="button"
-                className="zc-btn zc-btn-primary"
-                onClick={handleDownload}
-                disabled={rendering}
-              >
-                {downloaded ? <CheckCircle2 size={17} /> : <Download size={17} />}
-                {downloaded ? 'Downloaded!' : 'Download Receipt PNG'}
-              </button>
-            </div>
+            ) : (
+              <>
+                <div className="zc-canvas-wrap" style={{ lineHeight: 0 }}>
+                  {imgError ? (
+                    <div
+                      style={{
+                        padding: '24px 16px',
+                        textAlign: 'center',
+                        color: '#9f2d2d',
+                        fontSize: '0.86rem',
+                        lineHeight: 1.4,
+                      }}
+                    >
+                      {imgError}
+                    </div>
+                  ) : templateImg ? (
+                    <canvas ref={canvasRef} aria-label="Zahra Centre donation receipt preview" />
+                  ) : (
+                    <div
+                      style={{
+                        padding: '44px 20px',
+                        textAlign: 'center',
+                        color: '#52635c',
+                        fontSize: '0.88rem',
+                        lineHeight: 1.5,
+                      }}
+                    >
+                      <Loader2 size={22} className="zc-spin" style={{ margin: '0 auto 8px' }} />
+                      <div>Rendering your E-Receipt…</div>
+                    </div>
+                  )}
+                </div>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: 10,
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginTop: 14,
+                  }}
+                >
+                  <div style={{ fontSize: '0.8rem', color: '#52635c' }}>
+                    {!templateImg && !imgError
+                      ? 'Preparing receipt…'
+                      : `Receipt ${activeReceipt?.receipt_no || '—'}`}
+                  </div>
+                  <button
+                    type="button"
+                    className="zc-btn zc-btn-primary"
+                    onClick={handleDownload}
+                    disabled={downloading || !templateImg}
+                  >
+                    {downloading ? (
+                      <Loader2 size={17} className="zc-spin" />
+                    ) : downloaded ? (
+                      <CheckCircle2 size={17} />
+                    ) : (
+                      <Download size={17} />
+                    )}
+                    {downloading ? 'Preparing PNG…' : downloaded ? 'Downloaded!' : 'Download Receipt PNG'}
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         )}
       </div>
